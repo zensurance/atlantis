@@ -7,6 +7,7 @@ package runtime
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -106,6 +107,21 @@ func IsRemotePlan(planContents []byte) bool {
 	// detect that they're remote in the apply phase.
 	remoteOpsHeaderBytes := []byte(remoteOpsHeader)
 	return bytes.Equal(planContents[:len(remoteOpsHeaderBytes)], remoteOpsHeaderBytes)
+}
+
+// IsCloudSavedPlan returns true if planContents are a saved plan created with
+// `terraform plan -out` against a `cloud` block. Terraform writes these as a
+// small JSON pointer to the HCP Terraform/Terraform Enterprise run instead of
+// a binary plan.
+func IsCloudSavedPlan(planContents []byte) bool {
+	var plan struct {
+		RemotePlanFormat *int   `json:"remote_plan_format"`
+		RunID            string `json:"run_id"`
+	}
+	if err := json.Unmarshal(planContents, &plan); err != nil {
+		return false
+	}
+	return plan.RemotePlanFormat != nil && plan.RunID != ""
 }
 
 // ProjectNameFromPlanfile returns the project name that a planfile with name
